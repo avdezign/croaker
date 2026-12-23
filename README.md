@@ -5,9 +5,9 @@ A modern, high-DPI `23 × 13` (`16:9` widescreen) arcade reimagining of classic 
 ## Play & Download
 
 - **Play Online (GitHub Pages)**: [**Play Croaker in Your Browser →**](https://avdezign.github.io/croaker/)
-- **Download macOS App (Apple Silicon `.dmg`)**: [**Croaker-16x9-arm64.dmg**](https://github.com/avdezign/croaker/releases/download/v1.0.0/Croaker-16x9-arm64.dmg)
-- **Download macOS App (Apple Silicon `.zip`)**: [**Croaker-16x9-macOS-v1.0.0.zip**](https://github.com/avdezign/croaker/releases/download/v1.0.0/Croaker-16x9-macOS-v1.0.0.zip)
-- **All Releases**: [v1.0.0 Release Page](https://github.com/avdezign/croaker/releases/tag/v1.0.0)
+- **Download macOS App (Apple Silicon `.dmg`)**: [**Croaker-16x9-arm64.dmg**](https://github.com/avdezign/croaker/releases/download/v1.1.0/Croaker-16x9-arm64.dmg)
+- **Download macOS App (Apple Silicon `.zip`)**: [**Croaker-16x9-macOS-v1.1.0.zip**](https://github.com/avdezign/croaker/releases/download/v1.1.0/Croaker-16x9-macOS-v1.1.0.zip)
+- **All Releases**: [v1.1.0 Release Page](https://github.com/avdezign/croaker/releases/tag/v1.1.0)
 
 ---
 
