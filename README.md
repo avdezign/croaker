@@ -14,7 +14,7 @@ A modern, high-DPI `23 × 13` (`16:9` widescreen) arcade reimagining of classic 
 ## Features
 
 - **Expanded `16:9` Widescreen (`23 × 13` Grid)**: Panoramic 5-lane highway and 5-lane river (+4 extra columns on both left and right wings) with crisp `devicePixelRatio`-aware vector rendering, headlights/taillights, exhaust trails, water currents, splash ripples, hit-stop, screen shake, and floating score popups.
-- **7 Lily Pad Bays per Level**: Park all **7** frogs across the top goal row (`Pads 0/7` live HUD counter) to clear the level, with bonus glowing fireflies (`+200`) and higher-level bay gators.
+- **7 Lily Pad Bays per Level**: Park all **7** frogs across the top goal row (`Pads 0/7` and total `Hops` live HUD counters) to clear the level, with bonus glowing fireflies (`+200`), a **No Left/Right Straight-Shot Bonus (`+300`)** for crossing without using horizontal movement keys, rare **River Mini-Frog** rescues on logs (at most once per level) that ride piggyback to a lily pad for an **Extra Life (`+1UP`)**, and higher-level bay gators.
 - **3 Selectable Visual Themes** (`T` key or in-game HUD switcher):
   - **Twilight Pond** — luminous dusk river, fireflies & warm headlights
   - **Neon Synthwave** — midnight asphalt, cyan/magenta glow & bioluminescent currents

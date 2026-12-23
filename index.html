@@ -180,6 +180,56 @@
       transform: scale(1);
     }
 
+    .straight-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.46);
+      color: #38bdf8;
+      display: none;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .straight-badge.active {
+      display: inline-flex;
+    }
+    [data-theme="daylight"] .straight-badge {
+      color: #0369a1;
+      background: rgba(2, 132, 199, 0.14);
+      border-color: rgba(2, 132, 199, 0.38);
+    }
+
+    .carry-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.22);
+      border: 1px solid rgba(244, 114, 182, 0.6);
+      color: #f472b6;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      animation: carryPulse 0.85s ease-in-out infinite alternate;
+    }
+    .carry-badge.active {
+      display: inline-flex;
+    }
+    [data-theme="daylight"] .carry-badge {
+      color: #be185d;
+      background: rgba(236, 72, 153, 0.16);
+      border-color: rgba(219, 39, 119, 0.45);
+    }
+
+    @keyframes carryPulse {
+      from { transform: scale(1); box-shadow: 0 0 0 rgba(244, 114, 182, 0); }
+      to { transform: scale(1.05); box-shadow: 0 0 12px rgba(244, 114, 182, 0.45); }
+    }
+
     .lives-wrap {
       display: flex;
       align-items: center;
@@ -197,6 +247,15 @@
       opacity: 0.18;
       transform: scale(0.75);
       filter: grayscale(1);
+    }
+    .life-icon.gained {
+      animation: lifePop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.35);
+    }
+
+    @keyframes lifePop {
+      0% { transform: scale(0.4); filter: drop-shadow(0 0 10px #f472b6); }
+      60% { transform: scale(1.32); filter: drop-shadow(0 0 12px #fde047); }
+      100% { transform: scale(1); filter: none; }
     }
 
     /* Timer Strip */
@@ -654,7 +713,14 @@
           <span class="stat-val" id="hudPads">0/7</span>
         </div>
 
+        <div class="stat-pill">
+          <span class="stat-label">Hops</span>
+          <span class="stat-val" id="hudHops">0</span>
+        </div>
+
         <span class="diff-badge normal" id="hudDiff">Normal</span>
+        <span class="straight-badge" id="hudStraight" title="Cross without Left/Right keys for +300 Straight-Shot Bonus">↑ No L/R</span>
+        <span class="carry-badge" id="hudCarry" title="Carry the mini frog to a lily pad for +1 Extra Life!">♥ +1UP Carry</span>
         <span class="streak-badge" id="hudStreak">x1.5</span>
       </div>
 
@@ -857,6 +923,8 @@
     const BAY_COLS = [2, 5, 8, 11, 14, 17, 20];
     const START_COL = 11;
     const START_ROW = 12;
+    const STRAIGHT_SHOT_BONUS = 300;
+    const MAX_LIVES_CAP = 8;
 
     const STORAGE_KEYS = {
       HIGH_SCORE: 'croaker_16x9_high_score_v1',
@@ -949,6 +1017,10 @@
         frogHi: '#bbf7d0',
         frogDark: '#166534',
         frogSpots: '#22c55e',
+        miniFrog: '#f472b6',
+        miniFrogHi: '#fbcfe8',
+        miniFrogDark: '#9d174d',
+        miniFrogGlow: 'rgba(244, 114, 182, 0.58)',
         firefly: '#fde047',
         gator: '#2d6a4f',
         gatorHi: '#52b788',
@@ -1006,6 +1078,10 @@
         frogHi: '#ecfccb',
         frogDark: '#3f6212',
         frogSpots: '#65a30d',
+        miniFrog: '#ff4fd8',
+        miniFrogHi: '#fef08a',
+        miniFrogDark: '#831843',
+        miniFrogGlow: 'rgba(255, 79, 216, 0.68)',
         firefly: '#22d3ee',
         gator: '#0d9488',
         gatorHi: '#2dd4bf',
@@ -1063,6 +1139,10 @@
         frogHi: '#dcfce7',
         frogDark: '#14532d',
         frogSpots: '#15803d',
+        miniFrog: '#ec4899',
+        miniFrogHi: '#fce7f3',
+        miniFrogDark: '#9d174d',
+        miniFrogGlow: 'rgba(236, 72, 153, 0.48)',
         firefly: '#fef08a',
         gator: '#2e7d32',
         gatorHi: '#66bb6a',
@@ -1409,6 +1489,88 @@
         });
       }
 
+      playStraightBonus() {
+        if (!this.canPlay()) return;
+        const t = this.ctx.currentTime + 0.16;
+        const notes = [880.0, 1108.73, 1318.51, 1760.0];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          const st = t + i * 0.055;
+          osc.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.13, st + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+          osc.connect(g);
+          g.connect(this.sfxGain);
+          osc.start(st);
+          osc.stop(st + 0.3);
+        });
+      }
+
+      playPickupFrog() {
+        if (!this.canPlay()) return;
+        const t = this.ctx.currentTime;
+        // Cute rising baby-frog chirp
+        const chirp = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        chirp.type = 'triangle';
+        chirp.frequency.setValueAtTime(380, t);
+        chirp.frequency.exponentialRampToValueAtTime(760, t + 0.075);
+        cg.gain.setValueAtTime(0.001, t);
+        cg.gain.linearRampToValueAtTime(0.2, t + 0.012);
+        cg.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        chirp.connect(cg);
+        cg.connect(this.sfxGain);
+        chirp.start(t);
+        chirp.stop(t + 0.1);
+
+        // Sparkling double chime
+        [880.0, 1174.66, 1567.98].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          const st = t + 0.05 + i * 0.055;
+          osc.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.16, st + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.26);
+          osc.connect(g);
+          g.connect(this.sfxGain);
+          osc.start(st);
+          osc.stop(st + 0.28);
+        });
+      }
+
+      playExtraLife() {
+        if (!this.canPlay()) return;
+        const t = this.ctx.currentTime;
+        // Classic joyful arcade 1-UP arpeggio
+        const notes = [659.25, 783.99, 1318.51, 1046.5, 1174.66, 1567.98];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const st = t + i * 0.072;
+          const dur = i === notes.length - 1 ? 0.42 : 0.13;
+          osc.type = 'triangle';
+          osc2.type = 'sine';
+          osc.frequency.setValueAtTime(freq, st);
+          osc2.frequency.setValueAtTime(freq * 0.5, st);
+          g.gain.setValueAtTime(0.001, st);
+          g.gain.linearRampToValueAtTime(0.19, st + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+          osc.connect(g);
+          osc2.connect(g);
+          g.connect(this.sfxGain);
+          osc.start(st);
+          osc2.start(st);
+          osc.stop(st + dur + 0.02);
+          osc2.stop(st + dur + 0.02);
+        });
+      }
+
       playLevelUp() {
         if (!this.canPlay()) return;
         const t = this.ctx.currentTime;
@@ -1631,14 +1793,20 @@
       highScore: Math.max(0, parseInt(loadStore(STORAGE_KEYS.HIGH_SCORE, '0'), 10) || 0),
       isNewHighScore: false,
       level: 1,
+      hops: 0,
       lives: 3,
       maxLives: 3,
       timeLeft: 40,
       maxTime: 40,
       lastTickSec: 99,
       streak: 0,
+      usedHorizontal: false,
       runStartTime: 0,
       bestRowReached: START_ROW,
+      bonusFrog: null,
+      bonusFrogCooldown: 18,
+      bonusFrogSpawnedThisLevel: false,
+      animateLifeGain: false,
       time: 0,
       hitStop: 0,
       shakeMag: 0,
@@ -1674,6 +1842,7 @@
         idx,
         col,
         filled: false,
+        hasBabyFrog: false,
         bonus: null,   // { type: 'firefly', ttl: number }
         gator: null    // { phase: 'peek'|'open'|'retreat', timer: number }
       })),
@@ -1803,7 +1972,11 @@
       f.ridingItem = null;
       f.ridingLane = null;
       state.bestRowReached = START_ROW;
+      state.usedHorizontal = false;
       state.queuedDir = null;
+      if (state.bonusFrog && state.bonusFrog.status === 'carried') {
+        state.bonusFrog = null;
+      }
       if (fullTimer) {
         const diff = getDiff();
         state.maxTime = diff.timer;
@@ -1816,6 +1989,7 @@
     function resetBays() {
       state.bays.forEach(b => {
         b.filled = false;
+        b.hasBabyFrog = false;
         b.bonus = null;
         b.gator = null;
       });
@@ -1828,9 +2002,15 @@
       state.score = 0;
       state.isNewHighScore = false;
       state.level = 1;
+      state.hops = 0;
       state.lives = diff.lives;
       state.maxLives = diff.lives;
       state.streak = 0;
+      state.usedHorizontal = false;
+      state.bonusFrog = null;
+      state.bonusFrogCooldown = 12 + Math.random() * 14;
+      state.bonusFrogSpawnedThisLevel = false;
+      state.animateLifeGain = false;
       state.hitStop = 0;
       state.shakeMag = 0;
       state.particles = [];
@@ -1846,6 +2026,9 @@
 
     function advanceLevel() {
       state.level++;
+      state.bonusFrog = null;
+      state.bonusFrogCooldown = 12 + Math.random() * 18;
+      state.bonusFrogSpawnedThisLevel = false;
       resetBays();
       buildLanes(state.level);
       resetFrog(true);
@@ -1854,19 +2037,61 @@
       syncHUD();
     }
 
+    function spawnBonusFrogOnLog(lane, item) {
+      const startOff = Math.max(0.65, Math.min(item.len - 0.65, item.len * 0.5));
+      state.bonusFrogSpawnedThisLevel = true;
+      state.bonusFrog = {
+        status: 'waiting', // 'waiting' | 'carried'
+        lane,
+        item,
+        offsetX: startOff,
+        fromOffset: startOff,
+        toOffset: startOff,
+        hopT: 1,
+        hopDur: 0.16,
+        paceTimer: 1.0 + Math.random() * 1.1,
+        paceDir: Math.random() < 0.5 ? 1 : -1,
+        dir: 'up',
+        blinkTimer: 1.6 + Math.random() * 2.0,
+        sparkleTimer: 0.2
+      };
+    }
+
     // =========================================================================
     // 4. FX HELPERS (PARTICLES, RIPPLES, SCORE POPUPS, SCREEN SHAKE)
     // =========================================================================
-    function addPopup(tileX, tileY, text, color = '#fde047', scale = 1) {
+    function addPopup(tileX, tileY, text, color = '#fde047', scale = 1, dur = 0.95) {
+      const rawX = (tileX + 0.5) * TILE;
+      const clampedX = Math.max(135, Math.min(BOARD_W - 135, rawX));
       state.popups.push({
-        x: (tileX + 0.5) * TILE,
+        x: clampedX,
         y: (tileY + 0.35) * TILE,
         text,
         color,
         scale,
         age: 0,
-        dur: 0.95
+        dur
       });
+    }
+
+    function spawnHeartBurst(px, py, count = 10) {
+      const palette = ['#f472b6', '#fbcfe8', '#fde047', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const spd = 45 + Math.random() * 115;
+        state.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          g: 130,
+          r: 4.5 + Math.random() * 2.5,
+          color: palette[i % palette.length],
+          shape: i % 2 === 0 ? 'heart' : 'circle',
+          age: 0,
+          dur: 0.65 + Math.random() * 0.35
+        });
+      }
     }
 
     function spawnSplash(px, py, count = 18) {
@@ -1964,6 +2189,10 @@
     function requestHop(dir) {
       if (state.mode !== 'playing') return;
       sound.unlock();
+      if ((dir === 'left' || dir === 'right') && !state.usedHorizontal) {
+        state.usedHorizontal = true;
+        syncHUD();
+      }
       const f = state.frog;
 
       // If mid-hop, only allow buffering a single next hop in the final 45% of hop
@@ -2033,7 +2262,9 @@
       f.ridingItem = null;
       f.ridingLane = null;
       state.queuedDir = null;
+      state.hops++;
       sound.playHop();
+      syncHUD();
 
       // Subtle launch dust or ripple
       const px = (f.fromX + 0.5) * TILE;
@@ -2262,6 +2493,7 @@
 
       updateFrog(dt);
       checkCollisions(dt);
+      updateBonusFrog(dt);
       updateTimerUI();
     }
 
@@ -2306,8 +2538,24 @@
 
           // Seamless wrapping across wrapSpan
           if (lane.vx > 0 && item.x > COLS + 1.5) {
+            if (state.bonusFrog && state.bonusFrog.status === 'waiting' && state.bonusFrog.item === item) {
+              state.bonusFrog = null;
+              state.bonusFrogCooldown = 22 + Math.random() * 24;
+            }
             item.x -= lane.wrapSpan;
             item.whooshed = false;
+            // Randomly spawn the river mini-frog on an incoming log (at most once per level)
+            if (
+              state.mode === 'playing' &&
+              lane.kind === 'river' &&
+              item.sub === 'log' &&
+              !state.bonusFrog &&
+              !state.bonusFrogSpawnedThisLevel &&
+              state.bonusFrogCooldown <= 0 &&
+              Math.random() < 0.28
+            ) {
+              spawnBonusFrogOnLog(lane, item);
+            }
           } else if (lane.vx < 0 && item.x + item.len < -1.5) {
             item.x += lane.wrapSpan;
             item.whooshed = false;
@@ -2493,6 +2741,14 @@
       bay.gator = null;
       const hadBonus = !!bay.bonus;
       bay.bonus = null;
+      const straightShot = !state.usedHorizontal;
+      const rescuedBabyFrog = !!(state.bonusFrog && state.bonusFrog.status === 'carried');
+
+      if (rescuedBabyFrog) {
+        bay.hasBabyFrog = true;
+        state.bonusFrog = null;
+        state.bonusFrogCooldown = 34 + Math.random() * 30;
+      }
 
       // Speed streak multiplier for reaching lily pad swiftly (< 15s on wide 16:9 board)
       const elapsed = state.time - state.runStartTime;
@@ -2506,19 +2762,77 @@
       const basePts = 50;
       const timeBonus = Math.round(state.timeLeft) * 10;
       const flyBonus = hadBonus ? 200 : 0;
-      const total = Math.round((basePts + timeBonus + flyBonus) * streakMult * diff.scoreMult);
+      const straightBonus = straightShot ? STRAIGHT_SHOT_BONUS : 0;
+      let maxLifeBonus = 0;
+      let gainedExtraLife = false;
+
+      if (rescuedBabyFrog) {
+        if (state.lives < MAX_LIVES_CAP) {
+          state.lives++;
+          state.maxLives = Math.max(state.maxLives, state.lives);
+          state.animateLifeGain = true;
+          gainedExtraLife = true;
+        } else {
+          maxLifeBonus = 1000;
+        }
+      }
+
+      const total = Math.round((basePts + timeBonus + flyBonus + straightBonus) * streakMult * diff.scoreMult) + maxLifeBonus;
 
       addScore(total);
-      sound.playGoalChime(hadBonus);
 
       const px = (bay.col + 0.5) * TILE;
       const py = 0.5 * TILE;
-      spawnCelebration(px, py, hadBonus ? 30 : 20);
 
-      let label = `+${total}`;
-      if (hadBonus) label = `FIREFLY! +${total}`;
-      else if (streakMult > 1) label = `x${streakMult.toFixed(1)} SPEED! +${total}`;
-      addPopup(bay.col, 0.35, label, hadBonus ? '#fde047' : '#34d399', 1.15);
+      if (rescuedBabyFrog) {
+        sound.playExtraLife();
+        spawnCelebration(px, py, 34);
+        spawnHeartBurst(px, py, 12);
+      } else {
+        sound.playGoalChime(hadBonus || straightShot);
+        spawnCelebration(px, py, hadBonus || straightShot ? 30 : 20);
+      }
+      if (straightShot) {
+        sound.playStraightBonus();
+      }
+
+      // Build clean stacked popups so every earned bonus reads clearly
+      const lines = [];
+      if (rescuedBabyFrog) {
+        lines.push({
+          text: gainedExtraLife ? '+1UP! EXTRA LIFE!' : 'MAX LIVES! +1000',
+          color: '#f472b6',
+          scale: 1.24
+        });
+      }
+      if (straightShot) {
+        const sbScaled = Math.round(straightBonus * streakMult * diff.scoreMult);
+        lines.push({
+          text: `NO L/R BONUS! +${sbScaled}`,
+          color: '#38bdf8',
+          scale: 1.12
+        });
+      }
+      if (hadBonus) {
+        lines.push({
+          text: `FIREFLY! +${Math.round(flyBonus * streakMult * diff.scoreMult)}`,
+          color: '#fde047',
+          scale: 1.06
+        });
+      }
+      lines.push({
+        text: lines.length > 0
+          ? (streakMult > 1 ? `x${streakMult.toFixed(1)} SPEED · TOTAL +${total}` : `TOTAL +${total}`)
+          : (streakMult > 1 ? `x${streakMult.toFixed(1)} SPEED! +${total}` : `+${total}`),
+        color: '#34d399',
+        scale: lines.length > 0 ? 1.04 : 1.15
+      });
+
+      const popDur = lines.length > 1 ? 1.45 : 1.05;
+      const startTileY = lines.length > 1 ? 0.85 : 0.45;
+      lines.forEach((ln, idx) => {
+        addPopup(bay.col, startTileY + idx * 0.56, ln.text, ln.color, ln.scale, popDur);
+      });
 
       // Check if all 7 lily pads are claimed -> Level Clear!
       if (state.bays.every(b => b.filled)) {
@@ -2538,6 +2852,117 @@
       } else {
         resetFrog(true);
         syncHUD();
+      }
+    }
+
+    function updateBonusFrog(dt) {
+      if (state.mode !== 'playing') return;
+
+      const bf = state.bonusFrog;
+      if (!bf) {
+        if (!state.bonusFrogSpawnedThisLevel) {
+          state.bonusFrogCooldown = Math.max(0, state.bonusFrogCooldown - dt);
+        }
+        return;
+      }
+
+      bf.blinkTimer -= dt;
+      if (bf.blinkTimer <= -0.1) {
+        bf.blinkTimer = 1.6 + Math.random() * 2.4;
+      }
+
+      const theme = getTheme();
+
+      if (bf.status === 'waiting') {
+        // Despawn cleanly once it finishes riding across the river
+        const bfCenterX = bf.item.x + bf.offsetX;
+        if (bfCenterX > COLS + 0.65) {
+          state.bonusFrog = null;
+          state.bonusFrogCooldown = 22 + Math.random() * 24;
+          return;
+        }
+
+        // Gentle pacing mini-hops along the safe middle of its log
+        if (bf.hopT < 1) {
+          bf.hopT = Math.min(1, bf.hopT + dt / bf.hopDur);
+          const ease = 1 - Math.pow(1 - bf.hopT, 2);
+          bf.offsetX = bf.fromOffset + (bf.toOffset - bf.fromOffset) * ease;
+        } else {
+          bf.paceTimer -= dt;
+          if (bf.paceTimer <= 0) {
+            bf.paceTimer = 1.05 + Math.random() * 1.15;
+            const minOff = 0.6;
+            const maxOff = Math.max(minOff, bf.item.len - 0.6);
+            if (maxOff - minOff > 0.35) {
+              const step = 0.55 + Math.random() * 0.35;
+              let nextOff = bf.offsetX + bf.paceDir * step;
+              if (nextOff > maxOff) {
+                bf.paceDir = -1;
+                nextOff = Math.max(minOff, bf.offsetX - step);
+              } else if (nextOff < minOff) {
+                bf.paceDir = 1;
+                nextOff = Math.min(maxOff, bf.offsetX + step);
+              }
+              bf.fromOffset = bf.offsetX;
+              bf.toOffset = nextOff;
+              bf.dir = nextOff >= bf.offsetX ? 'right' : 'left';
+              bf.hopT = 0;
+            }
+          }
+        }
+
+        // Ambient sparkle twinkle while waiting on log
+        bf.sparkleTimer -= dt;
+        if (bf.sparkleTimer <= 0 && bfCenterX > 0 && bfCenterX < COLS) {
+          bf.sparkleTimer = 0.32 + Math.random() * 0.25;
+          state.particles.push({
+            x: bfCenterX * TILE + (Math.random() - 0.5) * 18,
+            y: (bf.lane.row + 0.38) * TILE + (Math.random() - 0.5) * 10,
+            vx: bf.lane.vx * TILE * 0.25 + (Math.random() - 0.5) * 14,
+            vy: -18 - Math.random() * 20,
+            g: 0,
+            r: 2.3 + Math.random() * 1.5,
+            color: Math.random() < 0.5 ? theme.miniFrogHi : '#fde047',
+            age: 0,
+            dur: 0.45 + Math.random() * 0.2
+          });
+        }
+
+        // Check player pickup! (strictly inside safe log footprint)
+        const f = state.frog;
+        const frogCenterX = f.x + 0.5;
+        const updatedCenterX = bf.item.x + bf.offsetX;
+        const touchingRow = f.hopT >= 1
+          || (f.toY === bf.lane.row && f.hopT >= 0.72)
+          || (f.fromY === bf.lane.row && f.hopT <= 0.28);
+        if (touchingRow && Math.abs(f.y - bf.lane.row) < 0.38 && Math.abs(frogCenterX - updatedCenterX) < 0.72) {
+          bf.status = 'carried';
+          bf.lane = null;
+          bf.item = null;
+          sound.playPickupFrog();
+          spawnHeartBurst(updatedCenterX * TILE, (f.y + 0.5) * TILE, 10);
+          addPopup(f.x, Math.max(0.85, f.y - 0.2), 'MINI FROG! REACH PAD FOR +1UP!', '#f472b6', 1.0, 1.35);
+          syncHUD();
+        }
+      } else if (bf.status === 'carried') {
+        // Subtle pink/gold sparkle trail while riding piggyback
+        bf.sparkleTimer -= dt;
+        if (bf.sparkleTimer <= 0) {
+          bf.sparkleTimer = 0.22 + Math.random() * 0.16;
+          const fx = (state.frog.x + 0.5) * TILE;
+          const fy = (state.frog.y + 0.5) * TILE;
+          state.particles.push({
+            x: fx + (Math.random() - 0.5) * 16,
+            y: fy + (Math.random() - 0.5) * 12,
+            vx: (Math.random() - 0.5) * 18,
+            vy: -16 - Math.random() * 16,
+            g: 0,
+            r: 2.2 + Math.random() * 1.4,
+            color: Math.random() < 0.55 ? theme.miniFrog : '#fde047',
+            age: 0,
+            dur: 0.38 + Math.random() * 0.18
+          });
+        }
       }
     }
 
@@ -2622,6 +3047,12 @@
       const px = (state.frog.x + 0.5) * TILE;
       const py = (state.frog.y + 0.5) * TILE;
 
+      if (state.bonusFrog && state.bonusFrog.status === 'carried') {
+        spawnHeartBurst(px, py, 6);
+        state.bonusFrog = null;
+        state.bonusFrogCooldown = 22 + Math.random() * 24;
+      }
+
       if (type === 'water') {
         sound.playSplash();
         spawnSplash(px, py, 22);
@@ -2652,6 +3083,7 @@
 
     function finishDeath() {
       if (state.lives <= 0) {
+        state.bonusFrog = null;
         state.mode = 'gameover';
         sound.playGameOver();
         syncOverlays();
@@ -2729,6 +3161,7 @@
       drawEnvironment(theme, t);
       drawBays(theme, t);
       drawRiverEntities(theme, t);
+      drawBonusFrog(theme, t);
       drawRipples();
       drawRoadEntities(theme, t);
 
@@ -2987,9 +3420,14 @@
         }
         ctx.restore();
 
-        // Filled bay -> happy mini resting frog!
+        // Filled bay -> happy mini resting frog (plus rescued bonus mini frog if brought here!)
         if (bay.filled) {
-          drawMiniFrog(cx, padY - 1, theme, 0.78);
+          if (bay.hasBabyFrog) {
+            drawMiniFrog(cx - 7, padY - 1, theme, 0.72);
+            drawRescuedBabyFrog(cx + 10, padY + 4, theme, 0.48);
+          } else {
+            drawMiniFrog(cx, padY - 1, theme, 0.78);
+          }
         }
 
         // Bonus Glowing Firefly / Golden Fly
@@ -3479,7 +3917,183 @@
 
       const legExtend = hopArc * 9;
       drawFrogSprite(theme, legExtend, f.blinkTimer < 0);
+
+      // Piggyback bonus mini frog riding safely on the player's back!
+      if (state.bonusFrog && state.bonusFrog.status === 'carried') {
+        ctx.save();
+        ctx.translate(0, 5 - hopArc * 2.5);
+        ctx.scale(0.56, 0.56);
+        drawBonusMiniFrogSprite(theme, hopArc * 5, state.bonusFrog.blinkTimer < 0);
+        ctx.restore();
+      }
       ctx.restore();
+    }
+
+    function drawBonusFrog(theme, t) {
+      const bf = state.bonusFrog;
+      if (!bf || bf.status !== 'waiting' || !bf.item || !bf.lane) return;
+
+      const cx = (bf.item.x + bf.offsetX) * TILE;
+      const cy = (bf.lane.row + 0.5) * TILE;
+      if (cx < -45 || cx > BOARD_W + 45) return;
+
+      const hopArc = bf.hopT < 1 ? Math.sin(bf.hopT * Math.PI) : 0;
+      const idleBob = bf.hopT >= 1 ? Math.abs(Math.sin(t * 4.5)) * 2.5 : 0;
+      const lift = hopArc * 11 + idleBob;
+
+      // Pulsing halo ring so players easily spot the special river frog!
+      const pulse = 0.6 + 0.4 * Math.sin(t * 5.2);
+      ctx.save();
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+      glow.addColorStop(0, theme.miniFrogGlow);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle dashed golden pickup ring
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.45 + 0.35 * pulse;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17 + Math.sin(t * 4.2) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Ground shadow on log
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 1, cy + 5, 11 - hopArc * 3, 7 - hopArc * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      let angle = 0;
+      if (bf.dir === 'right') angle = Math.PI / 2;
+      else if (bf.dir === 'left') angle = -Math.PI / 2;
+
+      ctx.save();
+      ctx.translate(cx, cy - lift);
+      ctx.rotate(angle);
+      const scale = 0.64;
+      ctx.scale(scale * (1 - hopArc * 0.14), scale * (1 + hopArc * 0.22));
+      drawBonusMiniFrogSprite(theme, hopArc * 7, bf.blinkTimer < 0);
+      ctx.restore();
+
+      // Cute hovering mini heart beacon above the baby frog
+      const hy = cy - 22 - Math.sin(t * 4.5) * 3;
+      ctx.save();
+      ctx.translate(cx, hy);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = 'rgba(7, 15, 24, 0.7)';
+      ctx.lineWidth = 1.6;
+      drawHeartPath(0, 0, 5.2);
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRescuedBabyFrog(cx, cy, theme, scale = 0.48) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.rotate(Math.PI);
+      drawBonusMiniFrogSprite(theme, 0, false);
+      ctx.restore();
+    }
+
+    function drawHeartPath(x, y, size) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + size * 0.65);
+      ctx.bezierCurveTo(x - size * 1.15, y - size * 0.1, x - size * 0.75, y - size * 1.1, x, y - size * 0.35);
+      ctx.bezierCurveTo(x + size * 0.75, y - size * 1.1, x + size * 1.15, y - size * 0.1, x, y + size * 0.65);
+      ctx.closePath();
+    }
+
+    function drawBonusMiniFrogSprite(theme, legExtend, blinking) {
+      // Tiny hind legs
+      ctx.fillStyle = theme.miniFrogDark;
+      ctx.beginPath();
+      ctx.ellipse(-14, 8 + legExtend * 0.65, 6.5, 9 + legExtend * 0.4, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(14, 8 + legExtend * 0.65, 6.5, 9 + legExtend * 0.4, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Webbed feet
+      ctx.fillStyle = theme.miniFrog;
+      ctx.beginPath();
+      ctx.ellipse(-17, 14 + legExtend, 5, 3.2, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(17, 14 + legExtend, 5, 3.2, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Front arms
+      ctx.fillStyle = theme.miniFrogDark;
+      ctx.beginPath();
+      ctx.ellipse(-12.5, -6 - legExtend * 0.2, 4.4, 6.8, 0.45, 0, Math.PI * 2);
+      ctx.ellipse(12.5, -6 - legExtend * 0.2, 4.4, 6.8, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Plump baby frog body
+      const bodyGrad = ctx.createRadialGradient(-3, -4, 2.5, 0, 0, 19);
+      bodyGrad.addColorStop(0, theme.miniFrogHi);
+      bodyGrad.addColorStop(0.5, theme.miniFrog);
+      bodyGrad.addColorStop(1, theme.miniFrogDark);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 15, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Little golden star / heart mark on back
+      ctx.fillStyle = '#fde047';
+      ctx.globalAlpha = 0.85;
+      drawHeartPath(0, 5, 4.8);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Extra-big cute baby eyes
+      ctx.fillStyle = theme.miniFrog;
+      ctx.beginPath();
+      ctx.arc(-8.5, -10.5, 6.6, 0, Math.PI * 2);
+      ctx.arc(8.5, -10.5, 6.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (blinking) {
+        ctx.strokeStyle = theme.miniFrogDark;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-12, -10.5); ctx.lineTo(-5, -10.5);
+        ctx.moveTo(5, -10.5); ctx.lineTo(12, -10.5);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-8.5, -11.5, 5.1, 0, Math.PI * 2);
+        ctx.arc(8.5, -11.5, 5.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-8.5, -12.6, 2.8, 0, Math.PI * 2);
+        ctx.arc(8.5, -12.6, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-9.6, -13.8, 1.2, 0, Math.PI * 2);
+        ctx.arc(7.4, -13.8, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cute tiny golden crown/bow accent between eyes
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-4, -14.5);
+      ctx.lineTo(-2.5, -19.5);
+      ctx.lineTo(0, -16.5);
+      ctx.lineTo(2.5, -19.5);
+      ctx.lineTo(4, -14.5);
+      ctx.closePath();
+      ctx.fill();
     }
 
     function drawMiniFrog(cx, cy, theme, scale = 0.78) {
@@ -3619,9 +4233,14 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - prog);
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (1 - prog * 0.45), 0, Math.PI * 2);
-        ctx.fill();
+        if (p.shape === 'heart') {
+          drawHeartPath(p.x, p.y, p.r * (1 - prog * 0.35));
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 - prog * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
@@ -3649,7 +4268,7 @@
         const alpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
         const sc = pop.scale * (p < 0.18 ? 0.8 + (p / 0.18) * 0.35 : 1.05);
         ctx.save();
-        ctx.translate(pop.x, pop.y);
+        ctx.translate(pop.x, Math.max(20, pop.y));
         ctx.scale(sc, sc);
         ctx.globalAlpha = Math.max(0, alpha);
         ctx.font = '800 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -3671,8 +4290,11 @@
       hudBest: document.getElementById('hudBest'),
       hudLevel: document.getElementById('hudLevel'),
       hudPads: document.getElementById('hudPads'),
+      hudHops: document.getElementById('hudHops'),
       hudDiff: document.getElementById('hudDiff'),
       hudStreak: document.getElementById('hudStreak'),
+      hudStraight: document.getElementById('hudStraight'),
+      hudCarry: document.getElementById('hudCarry'),
       hudLives: document.getElementById('hudLives'),
       timerFill: document.getElementById('timerFill'),
       timerText: document.getElementById('timerText'),
@@ -3700,11 +4322,14 @@
 
     const LIFE_SVG = `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" fill="#4ade80"/><circle cx="8" cy="7" r="3" fill="#fff"/><circle cx="16" cy="7" r="3" fill="#fff"/><circle cx="8.2" cy="6.6" r="1.5" fill="#0f172a"/><circle cx="15.8" cy="6.6" r="1.5" fill="#0f172a"/></svg>`;
 
+    let lastLivesRenderKey = '';
+
     function syncHUD() {
       el.hudScore.textContent = state.score.toLocaleString();
       el.hudBest.textContent = state.highScore.toLocaleString();
       el.hudLevel.textContent = state.level;
       el.hudPads.textContent = `${state.bays.filter(b => b.filled).length}/${BAY_COLS.length}`;
+      el.hudHops.textContent = state.hops.toLocaleString();
 
       const diff = getDiff();
       el.hudDiff.textContent = diff.label;
@@ -3717,12 +4342,26 @@
         el.hudStreak.classList.remove('active');
       }
 
-      // Lives icons
-      let html = '';
-      for (let i = 0; i < state.maxLives; i++) {
-        html += `<span class="life-icon ${i >= state.lives ? 'lost' : ''}">${LIFE_SVG}</span>`;
+      const straightActive = state.mode === 'playing' && !state.usedHorizontal;
+      el.hudStraight.classList.toggle('active', straightActive);
+
+      const carryingActive = state.mode === 'playing' && !!(state.bonusFrog && state.bonusFrog.status === 'carried');
+      el.hudCarry.classList.toggle('active', carryingActive);
+
+      // Lives icons (only rebuild DOM when count/slots change or a life was just gained)
+      const lifeSlots = Math.max(diff.lives, state.lives);
+      const gainNow = state.animateLifeGain;
+      const livesKey = `${state.lives}/${lifeSlots}/${gainNow ? '1' : '0'}`;
+      if (livesKey !== lastLivesRenderKey) {
+        lastLivesRenderKey = `${state.lives}/${lifeSlots}/0`;
+        state.animateLifeGain = false;
+        let html = '';
+        for (let i = 0; i < lifeSlots; i++) {
+          const gainedCls = gainNow && i === state.lives - 1 ? ' gained' : '';
+          html += `<span class="life-icon ${i >= state.lives ? 'lost' : ''}${gainedCls}">${LIFE_SVG}</span>`;
+        }
+        el.hudLives.innerHTML = html;
       }
-      el.hudLives.innerHTML = html;
 
       // Pause icon state
       const isPaused = state.mode === 'paused';
@@ -3783,6 +4422,8 @@
       });
 
       if (state.mode === 'start') {
+        state.bonusFrog = null;
+        state.bonusFrogSpawnedThisLevel = false;
         buildLanes(1);
       }
       syncHUD();
@@ -3832,6 +4473,8 @@
       state.maxLives = diff.lives;
       state.maxTime = diff.timer;
       state.timeLeft = diff.timer;
+      state.bonusFrog = null;
+      state.bonusFrogSpawnedThisLevel = false;
       resetBays();
       buildLanes(1);
       syncOverlays();
@@ -3909,11 +4552,18 @@
         score: state.score,
         highScore: state.highScore,
         level: state.level,
+        hops: state.hops,
         lives: state.lives,
         difficulty: state.difficulty,
         theme: state.themeId,
         muted: sound.muted,
         musicEnabled: sound.musicEnabled,
+        usedHorizontal: state.usedHorizontal,
+        bonusFrog: state.bonusFrog ? {
+          status: state.bonusFrog.status,
+          row: state.bonusFrog.lane ? state.bonusFrog.lane.row : state.frog.y,
+          x: state.bonusFrog.item ? state.bonusFrog.item.x + state.bonusFrog.offsetX : state.frog.x + 0.5
+        } : null,
         frog: { x: state.frog.x, y: state.frog.y, hopT: state.frog.hopT }
       })
     };
