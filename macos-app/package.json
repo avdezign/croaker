@@ -1,0 +1,19 @@
+{
+  "name": "croaker-16x9-macos",
+  "productName": "Croaker 16x9",
+  "version": "1.0.0",
+  "description": "Native macOS desktop wrapper for Croaker 16:9 Widescreen Edition (loads ../index.html without duplicating game code)",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/generate-icon.js",
+    "build:app": "node scripts/build-mac.js --app-only",
+    "build:dmg": "node scripts/build-mac.js",
+    "build": "node scripts/build-mac.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.5",
+    "electron": "^31.7.7"
+  }
+}
